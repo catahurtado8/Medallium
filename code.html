@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>YO-KAI PAD // LIBRO MEDALLIUM</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Orbitron', 'sans-serif'],
+            arcade: ['Fredoka', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root { --book-cover-main: #0f172a; --book-cover-accent: #f59e0b; --paper-bg: #fffdf7; }
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    body { font-family: 'Fredoka', sans-serif; background-color: #090e1a; color: #0f172a; margin: 0; min-height: 100vh; overflow-x: hidden; }
+    .medallium-cover {
+      background:
+        radial-gradient(circle at 20% 20%, rgba(245, 158, 11, 0.25), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(14, 165, 233, 0.28), transparent 50%),
+        linear-gradient(145deg, #1e1b4b 0%, #0f172a 55%, #172554 100%);
+      box-shadow: inset 18px 0 32px rgba(0, 0, 0, 0.65);
+    }
+    .book-spine { background: repeating-linear-gradient(to bottom, #1e3a8a 0px, #1e3a8a 14px, #f59e0b 14px, #f59e0b 18px); }
+    .album-paper {
+      background-color: var(--paper-bg);
+      background-image:
+        linear-gradient(to right, rgba(226, 232, 240, 0.5) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(226, 232, 240, 0.5) 1px, transparent 1px);
+      background-size: 24px 24px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45), inset 14px 0 24px rgba(15, 23, 42, 0.08);
+    }
+    .page-stage { perspective: 1800px; }
+    @keyframes pagePeelNext {
+      0% { opacity: 1; transform-origin: bottom left; transform: rotateX(0deg) rotateY(0deg); }
+      45% { opacity: 0.92; transform-origin: bottom left; transform: rotateX(18deg) rotateY(-28deg) translateY(-14px); }
+      100% { opacity: 1; transform-origin: bottom left; transform: rotateX(0deg) rotateY(0deg); }
+    }
+    .anim-page-next { animation: pagePeelNext 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
+    .arcade-btn { transition: transform 0.12s ease; }
+    .arcade-btn:active { transform: translateY(2px); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- PORTADA -->
+  <section id="cover-view" class="min-h-screen w-full medallium-cover text-white flex flex-col justify-between p-5 sm:p-10 relative overflow-hidden">
+    <div class="pointer-events-none absolute inset-y-0 left-0 w-4 sm:w-6 book-spine"></div>
+    <div class="relative z-10 flex items-center justify-between pl-4 sm:pl-6">
+      <button type="button" onclick="handleSecretTap()" class="flex items-center gap-3 text-left">
+        <div class="w-12 h-12 rounded-full bg-gradient-to-tr from-amber-500 via-yellow-300 to-sky-400 p-1 border-2 border-amber-200">
+          <div class="w-full h-full rounded-full bg-slate-950 flex items-center justify-center">
+            <div class="w-3.5 h-3.5 rounded-full bg-cyan-300"></div>
+          </div>
+        </div>
+        <div>
+          <span class="block font-mono text-[10px] tracking-widest text-amber-300 uppercase">SISTEMA ESPECTRAL NFC</span>
+          <span class="font-display font-black text-xs sm:text-sm">YO-KAI WATCH EDITION</span>
+        </div>
+      </button>
+      <div class="bg-white/10 border border-amber-400/40 rounded-2xl px-3.5 py-1.5 text-right">
+        <span class="block font-mono text-[10px] text-amber-300">ESTADO</span>
+        <span id="cloud-status-label" class="font-display font-black text-xs text-white">MODO SORPRESA</span>
+      </div>
+    </div>
+
+    <div class="relative z-10 my-auto py-8 pl-4 sm:pl-6 flex flex-col items-center text-center max-w-2xl mx-auto">
+      <span class="px-4 py-1 rounded-full bg-amber-400/20 border border-amber-400/50 font-mono text-xs text-amber-300 uppercase mb-3">ARCHIVO DE INVOCACIÓN PERSONAL</span>
+      <h1 class="font-display font-black text-4xl sm:text-6xl text-transparent bg-clip-text bg-gradient-to-b from-white via-amber-100 to-amber-400">MEDALLIUM</h1>
+      <div class="mt-5 w-full max-w-md bg-slate-950/75 border-2 border-amber-400/70 rounded-2xl px-5 py-3.5">
+        <span class="block font-mono text-[10px] tracking-widest text-amber-300 uppercase">PORTADOR DEL RELOJ</span>
+        <p id="cover-owner-name" class="font-display font-black text-xl sm:text-2xl text-white mt-0.5 uppercase">PORTADOR YO-KAI</p>
+      </div>
+    </div>
+
+    <div class="relative z-10 pl-4 sm:pl-6 flex flex-col items-center gap-3">
+      <button type="button" onclick="openAlbumFromCover()" class="arcade-btn w-full max-w-md py-4 px-6 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 text-slate-950 font-display font-black text-base sm:text-lg border-2 border-amber-100 shadow-[0_6px_0_#92400e]">
+        ABRIR ÁLBUM MEDALLIUM &rarr;
+      </button>
+    </div>
+  </section>
+
+  <!-- INTERIOR -->
+  <div id="album-workspace" class="hidden min-h-screen w-full flex-col bg-slate-950 p-2 sm:p-5">
+    <div class="max-w-5xl w-full mx-auto flex flex-wrap items-end justify-between gap-2 px-1 sm:px-3 pt-1">
+      <div class="flex flex-wrap items-end gap-1.5 sm:gap-2">
+        <button type="button" onclick="returnToCover()" class="px-3 py-2 rounded-t-2xl bg-indigo-950 text-amber-300 border-t-2 border-x-2 border-amber-400/50 font-display font-bold text-xs">PORTADA</button>
+        <button type="button" id="tab-btn-album" onclick="switchSection('album')" class="px-3.5 py-2.5 rounded-t-2xl bg-amber-400 text-slate-950 font-display font-black text-xs border-t-2 border-x-2 border-amber-200">ÁLBUM (<span id="tab-page-indicator">PÁG. 2</span>)</button>
+        <button type="button" id="tab-btn-challenges" onclick="switchSection('challenges')" class="px-3.5 py-2 rounded-t-2xl bg-slate-800 text-slate-200 font-display font-bold text-xs border-t-2 border-x-2 border-slate-600">RETOS (<span id="tab-challenges-count">0</span>)</button>
+        <button type="button" id="tab-btn-trophies" onclick="switchSection('trophies')" class="px-3.5 py-2 rounded-t-2xl bg-slate-800 text-slate-200 font-display font-bold text-xs border-t-2 border-x-2 border-slate-600">TROFEOS (<span id="tab-trophies-count">0</span>)</button>
+      </div>
+      <div class="flex items-center gap-2 pb-1.5">
+        <button type="button" onclick="handleSecretTap()" class="w-8 h-8 rounded-full bg-amber-400/20 border border-amber-400/60 text-amber-300 font-display font-black text-xs">Y</button>
+        <button type="button" onclick="nextBackgroundTrack()" class="px-2.5 py-1 rounded-xl bg-slate-800 border border-slate-700 text-amber-300 font-mono text-[11px] font-bold">PISTA &raquo;</button>
+        <button type="button" onclick="toggleSound()" id="sound-toggle-btn" class="px-2.5 py-1 rounded-xl bg-slate-800 border border-slate-700 text-cyan-300 font-mono text-[11px] font-bold">SONIDO: ON</button>
+      </div>
+    </div>
+
+    <div class="page-stage max-w-5xl w-full mx-auto flex-1 flex flex-col">
+      <div id="book-sheet" class="album-paper rounded-3xl border-4 border-amber-400/80 flex-1 flex flex-col relative overflow-hidden pl-5 sm:pl-8 pr-4 sm:pr-7 py-5">
+        <div class="pointer-events-none absolute inset-y-0 left-0 w-3 sm:w-4 book-spine"></div>
+
+        <div id="section-album" class="flex-1 flex flex-col justify-between gap-4">
+          <div id="album-page-2" class="hidden flex-1 flex-col justify-between gap-4">
+            <div class="border-b-2 border-dashed border-sky-200 pb-3">
+              <span class="font-mono text-xs font-bold text-blue-600 uppercase">PÁGINA 2 // GUÍA</span>
+              <h2 class="font-display font-black text-2xl text-slate-900">DINÁMICA DEL ÁLBUM</h2>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="bg-white border-2 border-sky-200 rounded-2xl p-4"><h3 class="font-display font-extrabold text-sm mb-1">1. Fichas NFC</h3><p class="text-xs text-slate-600">Acerca tus fichas para invocar Yo-kai en modo sorpresa.</p></div>
+              <div class="bg-white border-2 border-amber-200 rounded-2xl p-4"><h3 class="font-display font-extrabold text-sm mb-1">2. Perfil y Equipo</h3><p class="text-xs text-slate-600">Elige favorito y arma tu equipo de 6.</p></div>
+              <div class="bg-white border-2 border-emerald-200 rounded-2xl p-4"><h3 class="font-display font-extrabold text-sm mb-1">3. Retos y Trofeos</h3><p class="text-xs text-slate-600">Envía solicitudes y recibe aprobación en la nube.</p></div>
+            </div>
+            <div class="mt-auto pt-3 border-t-2 border-amber-200 flex items-center justify-between">
+              <button type="button" onclick="turnAlbumPage(-1)" class="px-3.5 py-2 rounded-xl bg-white border-2 border-amber-400 font-display font-extrabold text-xs">&larr; ANT.</button>
+              <span id="book-page-label" class="font-display font-black text-xs">PÁGINA 2</span>
+              <button type="button" onclick="turnAlbumPage(1)" class="px-4 py-2 rounded-xl bg-amber-400 border-2 border-amber-600 font-display font-black text-xs">SIGUIENTE &rarr;</button>
+            </div>
+          </div>
+
+          <div id="album-page-3" class="hidden flex-1 flex-col justify-between gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-sky-200 pb-3">
+              <h2 id="profile-header-name" class="font-display font-black text-2xl text-slate-900 uppercase">PERFIL</h2>
+              <span id="profile-rank-pill" class="px-3.5 py-1 rounded-full bg-blue-600 text-white font-display font-extrabold text-xs">PTS: 0</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+              <div class="md:col-span-5 bg-white border-2 border-amber-300 rounded-2xl p-4 flex flex-col items-center">
+                <div id="profile-fav-art" class="w-24 h-24 rounded-full bg-amber-50 border-2 border-amber-400 flex items-center justify-center mb-2">?</div>
+                <p id="profile-fav-name" class="font-display font-black text-sm uppercase">SIN ELEGIR</p>
+                <select id="favorite-yokai-select" onchange="setFavoriteYokai(this.value)" class="mt-2 w-full px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-xs font-bold"></select>
+              </div>
+              <div class="md:col-span-7 grid grid-cols-2 gap-3">
+                <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-4"><span class="font-mono text-[10px] text-sky-700">INVOCADOS</span><p id="profile-invoked-count" class="font-display font-black text-3xl">0</p></div>
+                <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4"><span class="font-mono text-[10px] text-emerald-700">RETOS</span><p id="profile-challenges-count" class="font-display font-black text-3xl">0</p></div>
+                <div class="col-span-2 bg-white border-2 border-blue-200 rounded-2xl p-3"><div id="team-slots-grid" class="grid grid-cols-6 gap-2"></div></div>
+              </div>
+            </div>
+            <div class="mt-auto pt-3 border-t-2 border-amber-200 flex items-center justify-between">
+              <button type="button" onclick="turnAlbumPage(-1)" class="px-3.5 py-2 rounded-xl bg-white border-2 border-amber-400 font-display font-extrabold text-xs">&larr; ANT.</button>
+              <span class="font-display font-black text-xs">PÁGINA 3</span>
+              <button type="button" onclick="turnAlbumPage(1)" class="px-4 py-2 rounded-xl bg-amber-400 border-2 border-amber-600 font-display font-black text-xs">MEDALLAS &rarr;</button>
+            </div>
+          </div>
+
+          <div id="album-page-medals" class="hidden flex-1 flex-col justify-between gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-sky-200 pb-3">
+              <div>
+                <span id="medals-sheet-subtitle" class="font-mono text-xs font-bold text-blue-600">HOJA 1</span>
+                <h2 class="font-display font-black text-xl text-slate-900">COLECCIÓN MEDALLIUM</h2>
+              </div>
+              <div class="flex gap-2">
+                <select id="filter-status" onchange="resetMedalsSubpageAndRender()" class="px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-xs font-bold">
+                  <option value="ALL">TODAS</option>
+                  <option value="UNLOCKED">DESCUBIERTAS</option>
+                  <option value="LOCKED">PENDIENTES</option>
+                </select>
+                <select id="filter-tribe" onchange="resetMedalsSubpageAndRender()" class="px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-xs font-bold">
+                  <option value="ALL">TODAS LAS TRIBUS</option>
+                  <option value="Amable">AMABLE</option>
+                  <option value="Escurridizo">ESCURRIDIZO</option>
+                  <option value="Guapo">GUAPO</option>
+                  <option value="Misterioso">MISTERIOSO</option>
+                  <option value="Oscuro">OSCURO</option>
+                  <option value="Robusto">ROBUSTO</option>
+                  <option value="Siniestro">SINIESTRO</option>
+                  <option value="Valiente">VALIENTE</option>
+                  <option value="Legendario">LEGENDARIO</option>
+                </select>
+              </div>
+            </div>
+            <div id="medals-page-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+            <div class="mt-auto pt-3 border-t-2 border-amber-200 flex items-center justify-between">
+              <button type="button" onclick="turnAlbumPage(-1)" class="px-3.5 py-2 rounded-xl bg-white border-2 border-amber-400 font-display font-extrabold text-xs">&larr; ANT.</button>
+              <span class="font-display font-black text-xs">MEDALLAS</span>
+              <button type="button" onclick="turnAlbumPage(1)" class="px-4 py-2 rounded-xl bg-amber-400 border-2 border-amber-600 font-display font-black text-xs">SIGUIENTE &rarr;</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="section-challenges" class="hidden flex-1 flex-col gap-4">
+          <div class="flex justify-between items-center border-b-2 border-dashed border-amber-200 pb-3">
+            <h2 class="font-display font-black text-xl">RETOS</h2>
+            <button type="button" onclick="pickRandomChallenge()" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-display font-extrabold text-xs">RETO ALEATORIO</button>
+          </div>
+          <div id="challenges-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3 overflow-y-auto max-h-[65vh]"></div>
+        </div>
+
+        <div id="section-trophies" class="hidden flex-1 flex-col gap-4">
+          <div class="border-b-2 border-dashed border-amber-200 pb-3"><h2 class="font-display font-black text-xl">FIGURITAS DE TROFEO</h2></div>
+          <div id="trophies-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-4 overflow-y-auto max-h-[65vh]"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALES -->
+  <div id="dossier-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 flex items-center justify-center p-4">
+    <div class="album-paper max-w-xl w-full rounded-3xl border-4 border-amber-400 p-5 space-y-3 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-start border-b pb-2">
+        <div><span id="dossier-code-tribe" class="font-mono text-xs text-blue-600"></span><h3 id="dossier-name" class="font-display font-black text-2xl uppercase"></h3></div>
+        <button type="button" onclick="closeDossierModal()" class="px-3 py-1 rounded-xl bg-slate-200 text-xs font-bold">CERRAR</button>
+      </div>
+      <div id="dossier-summon-banner" class="hidden px-3 py-2 rounded-xl font-display font-black text-xs text-center border-2"></div>
+      <div class="flex flex-col sm:flex-row gap-4 items-center">
+        <div id="dossier-art-box" class="w-28 h-28 flex items-center justify-center"></div>
+        <div class="flex-1 space-y-2">
+          <p id="dossier-quote" class="italic text-xs bg-amber-50 border border-amber-200 rounded-xl p-2"></p>
+          <div class="grid grid-cols-2 gap-1.5 text-xs font-mono font-bold">
+            <div class="bg-sky-50 p-1.5 rounded-lg">FUE: <span id="dossier-str"></span></div>
+            <div class="bg-sky-50 p-1.5 rounded-lg">ESP: <span id="dossier-spr"></span></div>
+            <div class="bg-sky-50 p-1.5 rounded-lg">DEF: <span id="dossier-def"></span></div>
+            <div class="bg-sky-50 p-1.5 rounded-lg">VEL: <span id="dossier-spd"></span></div>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="replayCurrentSummonAudio()" class="px-3 py-1.5 rounded-xl bg-purple-600 text-white text-xs font-bold">AUDIO</button>
+            <button type="button" id="dossier-team-btn" onclick="toggleTeamMemberFromDossier()" class="flex-1 px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold">+ EQUIPO</button>
+            <button type="button" onclick="openChallengeFromDossier()" class="flex-1 px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold">RETO</button>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white border border-sky-200 rounded-2xl p-3 text-xs"><strong class="text-blue-700">Yo-kai Watch:</strong> <span id="dossier-lore-series"></span></div>
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs"><strong class="text-amber-800">Folclore japonés:</strong> <span id="dossier-lore-folklore"></span></div>
+    </div>
+  </div>
+
+  <div id="challenge-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 flex items-center justify-center p-4">
+    <div class="album-paper max-w-md w-full rounded-3xl border-4 border-emerald-500 p-5 space-y-3">
+      <div class="flex justify-between items-center"><h3 id="challenge-modal-title" class="font-display font-black text-base"></h3><button type="button" onclick="closeChallengeModal()" class="px-2 py-1 rounded bg-slate-200 text-xs font-bold">X</button></div>
+      <p id="challenge-modal-desc" class="text-xs bg-amber-50 border border-amber-200 rounded-xl p-3"></p>
+      <textarea id="challenge-proof-note" rows="2" placeholder="Nota para revisión..." class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 text-xs"></textarea>
+      <button type="button" onclick="sendChallengeApprovalRequest()" class="w-full py-3 rounded-xl bg-emerald-500 text-white font-display font-black text-xs">ENVIAR SOLICITUD</button>
+    </div>
+  </div>
+
+  <div id="pin-modal" class="fixed inset-0 z-50 hidden bg-slate-950/85 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border-2 border-amber-400 rounded-3xl max-w-xs w-full p-5 text-center text-white space-y-3">
+      <h3 class="font-display font-black text-base">CONSOLA PRIVADA</h3>
+      <input type="password" id="secret-pin-input" maxlength="8" placeholder="Clave maestra" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-center font-mono text-amber-300" />
+      <div class="grid grid-cols-2 gap-2"><button type="button" onclick="closePinModal()" class="py-2 rounded-xl bg-slate-800 text-xs">CANCELAR</button><button type="button" onclick="verifySecretPin()" class="py-2 rounded-xl bg-amber-400 text-slate-950 font-display font-black text-xs">ENTRAR</button></div>
+    </div>
+  </div>
+
+  <div id="secret-console-modal" class="fixed inset-0 z-50 hidden bg-slate-950/85 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="bg-white max-w-5xl w-full rounded-3xl border-4 border-purple-500 p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h2 class="font-display font-black text-lg">PANEL PRIVADO</h2>
+        <button type="button" onclick="closeSecretConsole()" class="px-3 py-1.5 rounded-xl bg-slate-200 text-xs font-bold">CERRAR</button>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" id="ctab-approvals" onclick="switchConsoleTab('approvals')" class="px-3 py-1.5 rounded-xl bg-purple-600 text-white text-xs font-bold">SOLICITUDES (<span id="pending-requests-badge">0</span>)</button>
+        <button type="button" id="ctab-fichas" onclick="switchConsoleTab('fichas')" class="px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold">EDITOR Y FICHAS</button>
+        <button type="button" id="ctab-preview" onclick="switchConsoleTab('preview')" class="px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold">MI MEDALLIUM</button>
+        <button type="button" id="ctab-settings" onclick="switchConsoleTab('settings')" class="px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold">PORTADA Y CLAVE</button>
+      </div>
+      <div id="cpanel-approvals" class="space-y-2"></div>
+      <div id="cpanel-fichas" class="hidden space-y-3">
+        <div class="flex flex-wrap gap-2">
+          <select id="challenge-edit-select" onchange="loadChallengeEditorForm()" class="flex-1 px-2.5 py-2 rounded-xl border text-xs font-bold"></select>
+          <button type="button" onclick="saveChallengeEdit()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">GUARDAR CAMBIOS</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input type="text" id="yokai-edit-name" placeholder="Nombre" class="px-3 py-1.5 rounded-xl border text-xs font-bold" />
+          <select id="yokai-edit-tribe" class="px-3 py-1.5 rounded-xl border text-xs font-bold">
+            <option>Amable</option><option>Escurridizo</option><option>Guapo</option>
+            <option>Misterioso</option><option>Oscuro</option><option>Robusto</option>
+            <option>Siniestro</option><option>Valiente</option><option>Legendario</option>
+          </select>
+          <select id="yokai-edit-rank" class="px-3 py-1.5 rounded-xl border text-xs font-bold"><option>D</option><option>C</option><option>B</option><option>A</option><option>S</option></select>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <input type="number" id="yokai-edit-str" placeholder="FUE" class="px-2 py-1.5 rounded-xl border text-xs" />
+          <input type="number" id="yokai-edit-spr" placeholder="ESP" class="px-2 py-1.5 rounded-xl border text-xs" />
+          <input type="number" id="yokai-edit-def" placeholder="DEF" class="px-2 py-1.5 rounded-xl border text-xs" />
+          <input type="number" id="yokai-edit-spd" placeholder="VEL" class="px-2 py-1.5 rounded-xl border text-xs" />
+        </div>
+        <input type="text" id="yokai-edit-quote" placeholder="Frase" class="w-full px-3 py-1.5 rounded-xl border text-xs" />
+        <textarea id="yokai-edit-lore-series" rows="2" placeholder="Historia Yo-kai Watch" class="w-full px-3 py-1.5 rounded-xl border text-xs"></textarea>
+        <textarea id="yokai-edit-lore-folklore" rows="2" placeholder="Folclore japonés" class="w-full px-3 py-1.5 rounded-xl border text-xs"></textarea>
+        <input type="text" id="challenge-edit-title" placeholder="Título reto" class="w-full px-3 py-1.5 rounded-xl border text-xs font-bold" />
+        <textarea id="challenge-edit-desc" rows="2" placeholder="Descripción reto" class="w-full px-3 py-1.5 rounded-xl border text-xs"></textarea>
+      </div>
+      <div id="cpanel-preview" class="hidden space-y-3">
+        <input type="text" id="inspector-search" oninput="renderInspectorMedallium()" placeholder="Buscar Yo-kai..." class="w-full px-3 py-2 rounded-xl border text-xs font-bold" />
+        <div id="inspector-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-h-[50vh] overflow-y-auto"></div>
+      </div>
+      <div id="cpanel-settings" class="hidden space-y-3">
+        <div class="flex gap-2"><input type="text" id="owner-name-input" class="flex-1 px-3 py-2 rounded-xl border text-xs font-bold" /><button type="button" onclick="saveOwnerName()" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">GUARDAR NOMBRE</button></div>
+        <div class="flex gap-2"><input type="text" id="master-pin-input" class="flex-1 px-3 py-2 rounded-xl border text-xs font-mono" /><button type="button" onclick="saveMasterPin()" class="px-4 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold">CAMBIAR CLAVE</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-banner" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toast-text" class="px-4 py-2.5 rounded-2xl bg-slate-900 text-amber-300 font-mono text-xs font-bold border-2 border-amber-400">Listo</div>
+  </div>
+
+  <script>
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAdj_-1PUFqVhMOkkbhio53MJu-88GZ6kc",
+      authDomain: "medallium-38d86.firebaseapp.com",
+      projectId: "medallium-38d86",
+      storageBucket: "medallium-38d86.firebasestorage.app",
+      messagingSenderId: "820525023632",
+      appId: "1:820525023632:web:c33beca3aa9dd31ced3315",
+      measurementId: "G-Q8E7B92D9M"
+    };
+    const ROOM_ID = 'medallium_familiar_v1';
+
+    let db = null, cloudEnabled = false;
+    const KEYS = {
+      unlocked: 'yk_album_unlocked_v3', customChallenges: 'yk_album_custom_v3',
+      team: 'yk_album_team_v3', favorite: 'yk_album_favorite_v3',
+      ownerName: 'yk_album_owner_v3', masterPin: 'yk_album_pin_v3',
+      requests: 'yk_album_requests_v3', approved: 'yk_album_approved_v3', xp: 'yk_album_xp_v3'
+    };
+
+    const TRIBE_THEMES = {
+      Amable:     { color: '#eab308', bg: '#fef08a', text: '#422006', border: '#ca8a04', audio: './Audios/Invocaciones/invocación amable.mp3' },
+      Escurridizo:{ color: '#0ea5e9', bg: '#bae6fd', text: '#082f49', border: '#0284c7', audio: './Audios/Invocaciones/invocación escurridizo.mp3' },
+      Guapo:      { color: '#ec4899', bg: '#fbcfe8', text: '#500724', border: '#db2777', audio: './Audios/Invocaciones/invocación guapo.mp3' },
+      Misterioso: { color: '#2563eb', bg: '#bfdbfe', text: '#172554', border: '#1d4ed8', audio: './Audios/Invocaciones/invocación misterioso.mp3' },
+      Oscuro:     { color: '#7c3aed', bg: '#ddd6fe', text: '#2e1065', border: '#6d28d9', audio: './Audios/Invocaciones/invocación oscura.mp3' },
+      Robusto:    { color: '#d97706', bg: '#fed7aa', text: '#431407', border: '#b45309', audio: './Audios/Invocaciones/invocación robusta.mp3' },
+      Siniestro:  { color: '#475569', bg: '#cbd5e1', text: '#0f172a', border: '#334155', audio: './Audios/Invocaciones/invocación siniestro.mp3' },
+      Valiente:   { color: '#ef4444', bg: '#fecaca', text: '#450a0a', border: '#dc2626', audio: './Audios/Invocaciones/invocación valiente.mp3' },
+      Legendario: { color: '#f59e0b', bg: '#fde68a', text: '#451a03', border: '#d97706', audio: './Audios/Invocaciones/invocación legendario.mp3' }
+    };
+
+    let unlockedIds = JSON.parse(localStorage.getItem(KEYS.unlocked) || '[]');
+    let customChallengesMap = JSON.parse(localStorage.getItem(KEYS.customChallenges) || '{}');
+    let favoriteTeam = JSON.parse(localStorage.getItem(KEYS.team) || '[]');
+    let favoriteYokaiId = localStorage.getItem(KEYS.favorite) || '';
+    let ownerName = localStorage.getItem(KEYS.ownerName) || 'PORTADOR YO-KAI';
+    let masterPin = localStorage.getItem(KEYS.masterPin) || '1702';
+    let approvalRequests = JSON.parse(localStorage.getItem(KEYS.requests) || '[]');
+    let approvedChallengeIds = JSON.parse(localStorage.getItem(KEYS.approved) || '[]');
+    let xpPoints = parseInt(localStorage.getItem(KEYS.xp) || '0', 10);
+
+    const FEATURED_YOKAI = [
+      { id: 'jibanyan', code: '#YK-001', name: 'Jibanyan', tribe: 'Guapo', rank: 'D', quote: '¡Nyan!', stats: { str: 84, spr: 62, def: 55, spd: 92 }, loreSeries: 'Gato espiritual de dos colas ardientes.', loreFolklore: 'Bakeneko y Nekomata del folclore japonés.', challengeTitle: 'Reflejos Felinos', challengeDesc: 'Haz 15 saltos rápidos.' },
+      { id: 'whisper', code: '#YK-002', name: 'Eleguido', tribe: 'Escurridizo', rank: 'C', quote: '¡Ya lo sabía!', stats: { str: 45, spr: 88, def: 60, spd: 85 }, loreSeries: 'Mayordomo espectral.', loreFolklore: 'Espíritus domésticos tradicionales.', challengeTitle: 'Mayordomo Experto', challengeDesc: 'Explica un objeto en 30s.' },
+      { id: 'komasan', code: '#YK-003', name: 'Komasan', tribe: 'Amable', rank: 'D', quote: '¡Por mis remolinos!', stats: { str: 60, spr: 86, def: 64, spd: 72 }, loreSeries: 'Guardián de santuario.', loreFolklore: 'Komainu guardianes.', challengeTitle: 'Santuario', challengeDesc: 'Presenta un tesoro.' },
+      { id: 'shogunyan', code: '#YK-004', name: 'Shogunyan', tribe: 'Legendario', rank: 'S', quote: '¡Mi katana decide!', stats: { str: 98, spr: 75, def: 82, spd: 99 }, loreSeries: 'Ancestro samurái.', loreFolklore: 'Bushido y gatos japoneses.', challengeTitle: 'Samurái', challengeDesc: 'Equilibrio 25s.' },
+      { id: 'robonyan', code: '#YK-005', name: 'Robonyan', tribe: 'Robusto', rank: 'A', quote: 'Sistemas al 100%.', stats: { str: 92, spr: 78, def: 96, spd: 74 }, loreSeries: 'Unidad del futuro.', loreFolklore: 'Karakuri Ningyō.', challengeTitle: 'Androide', challengeDesc: 'Camina como robot 30s.' },
+      { id: 'kyubi', code: '#YK-006', name: 'Kyubi', tribe: 'Misterioso', rank: 'S', quote: 'Nueve colas.', stats: { str: 70, spr: 99, def: 76, spd: 95 }, loreSeries: 'Zorro celestial.', loreFolklore: 'Kyūbi no Kitsune.', challengeTitle: 'Acertijo', challengeDesc: 'Gana piedra-papel-tijeras.' },
+      { id: 'venoct', code: '#YK-007', name: 'Venocto', tribe: 'Siniestro', rank: 'S', quote: 'Dragones sellados.', stats: { str: 95, spr: 92, def: 80, spd: 97 }, loreSeries: 'Guerrero silencioso.', loreFolklore: 'Yamata no Orochi.', challengeTitle: 'Sigilo', challengeDesc: 'Cruza sin ruido.' },
+      { id: 'blizzaria', code: '#YK-008', name: 'Granizia', tribe: 'Amable', rank: 'S', quote: 'Frío absoluto.', stats: { str: 64, spr: 98, def: 78, spd: 91 }, loreSeries: 'Maestra del hielo.', loreFolklore: 'Yuki-onna.', challengeTitle: 'Cero Absoluto', challengeDesc: 'Ordena tu mesa.' }
+    ];
+
+    const TRIBES = Object.keys(TRIBE_THEMES);
+    const RANKS = ['D', 'C', 'B', 'A', 'S'];
+    const NAMES = ['Komajiro','Baku','Noko','Kappandante','Cotilleja','Abuelito','Cigarra','Flamileón','Rebelcebú','Cantonio','Cazabombas','Nolvidar','Negatalia','Feliciana','Nopuedo','Inpaso','Castelius III','Castelius II','Castelius I','Castelius Max','Doronyan','Dandoodle','Gilgaros','Abuflorido','Chafardea','Sabiondo','Babosón','Komashura','Hovernyan','Oscuranyan','Jibanyan S','Komasan S','Komajiro S','Buchinyan','Espinyan','Pelochnyan','Nieblazo','Venocto Oscuro','Chafallón','Damona','Tía Corazón','Conde Caries','Eterna','Camelia','Marinyan','Robonyan F','Machonyan','Sir Berus','Corazón de León','Furibundo','Nihablar','Capi-Cachas','Lustre','Estornudo','Brillo','Chansin','Moximous N','Moximous K','Maestro Nyada','Devoralmas','Zampalmas','Tengu','Flengu','Kyryn','Unikirin','Iluminocto','Kyubi Oscuro','Gargantúo','Gargaros','Ogralus','Termascino','Bergantín','Babamandra','McKraken','Lady Desdicha','Caldewok','Kat Kraydel','Dracunyan','Jetnyan','Sandinyan','Melonyan','Naranjanyan','Kiwinyan','Uvanyan','Fresanyan','Rubinyan','Topacinyan','Esmeralnyan','Zafirinyan','Diamanyan','Usapyon','Tomnyan','Koma Nómadas'];
+    const BASE_100 = [...FEATURED_YOKAI, ...NAMES.slice(0, 92).map((name, i) => {
+      const n = i + 9, code = String(n).padStart(3, '0'), tribe = TRIBES[n % TRIBES.length], rank = RANKS[n % RANKS.length];
+      return { id: `yk${code}`, code: `#YK-${code}`, name, tribe, rank, quote: `¡${name} responde!`, stats: { str: 65 + (n % 30), spr: 65 + ((n * 2) % 30), def: 60 + ((n * 3) % 30), spd: 65 + ((n * 5) % 30) }, loreSeries: `Yo-kai #${code} de la tribu ${tribe}.`, loreFolklore: `Folclore japonés (${tribe}).`, challengeTitle: `Reto de ${name}`, challengeDesc: `Completa el reto de ${name}.` };
+    })];
+
+    function getAllYokai() {
+      return BASE_100.map(y => {
+        const o = customChallengesMap[y.id];
+        return o ? { ...y, ...o, stats: o.stats ? { ...y.stats, ...o.stats } : y.stats } : y;
+      });
+    }
+
+    function getTheme(tribe) { return TRIBE_THEMES[tribe] || TRIBE_THEMES.Valiente; }
+    function getArt(y) { return `./imágenes/Yokai/${y.id}.png`; }
+    function getTrophyArt(y) { return `./imágenes/Trofeos/${y.id}.png`; }
+
+    // AUDIO
+    let soundEnabled = true, bgAudio = null, sfxAudio = null, bgIdx = 0;
+    const BG_TRACKS = Array.from({ length: 20 }, (_, i) => `./Audios/Música de fondo/fondo ${i + 1}.mp3`);
+    function playBgAt(i) {
+      if (!soundEnabled) return;
+      bgIdx = ((i % BG_TRACKS.length) + BG_TRACKS.length) % BG_TRACKS.length;
+      if (!bgAudio) { bgAudio = new Audio(); bgAudio.volume = 0.28; bgAudio.addEventListener('ended', () => playBgAt(bgIdx + 1)); }
+      bgAudio.src = BG_TRACKS[bgIdx]; bgAudio.play().catch(() => {});
+    }
+    function startBackgroundMusic() { if (soundEnabled && (!bgAudio || bgAudio.paused)) playBgAt(bgIdx); }
+    function nextBackgroundTrack() { soundEnabled = true; playBgAt(bgIdx + 1); toast(`Pista fondo ${bgIdx + 1}`); }
+    function toggleSound() { soundEnabled = !soundEnabled; document.getElementById('sound-toggle-btn').textContent = soundEnabled ? 'SONIDO: ON' : 'SONIDO: OFF'; if (!soundEnabled && bgAudio) bgAudio.pause(); else startBackgroundMusic(); }
+    function playFromList(paths) {
+      if (!soundEnabled || !paths.length) return;
+      if (sfxAudio) { try { sfxAudio.pause(); } catch (_) {} }
+      const tryNext = (idx) => {
+        if (idx >= paths.length) return;
+        const a = new Audio(paths[idx]); a.volume = 0.9; sfxAudio = a;
+        a.play().catch(() => tryNext(idx + 1));
+      };
+      tryNext(0);
+    }
+    function playTribeSummonAudio(y) {
+      const theme = getTheme(y.tribe);
+      playFromList([`./Audios/Invocaciones/${y.id}.mp3`, theme.audio]);
+    }
+
+    // NUBE FIRESTORE
+    function initCloud() {
+      if (!FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.projectId) return;
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        db = firebase.firestore();
+        cloudEnabled = true;
+        document.getElementById('cloud-status-label').textContent = 'NUBE ACTIVA';
+        db.collection('medalliums').doc(ROOM_ID).onSnapshot(snap => {
+          if (!snap.exists) return;
+          const d = snap.data();
+          if (Array.isArray(d.unlockedIds)) unlockedIds = d.unlockedIds;
+          if (Array.isArray(d.approvalRequests)) approvalRequests = d.approvalRequests;
+          if (Array.isArray(d.approvedChallengeIds)) approvedChallengeIds = d.approvedChallengeIds;
+          if (typeof d.xpPoints === 'number') xpPoints = d.xpPoints;
+          if (d.customChallengesMap) customChallengesMap = d.customChallengesMap;
+          if (d.ownerName) ownerName = d.ownerName;
+          saveLocal(); renderAll();
+        });
+      } catch (_) {}
+    }
+    function saveLocal() {
+      localStorage.setItem(KEYS.unlocked, JSON.stringify(unlockedIds));
+      localStorage.setItem(KEYS.customChallenges, JSON.stringify(customChallengesMap));
+      localStorage.setItem(KEYS.requests, JSON.stringify(approvalRequests));
+      localStorage.setItem(KEYS.approved, JSON.stringify(approvedChallengeIds));
+      localStorage.setItem(KEYS.xp, String(xpPoints));
+      localStorage.setItem(KEYS.ownerName, ownerName);
+    }
+    function syncCloud() {
+      saveLocal();
+      if (!cloudEnabled || !db) return;
+      db.collection('medalliums').doc(ROOM_ID).set({
+        unlockedIds, approvalRequests, approvedChallengeIds, xpPoints, customChallengesMap, ownerName, updatedAt: Date.now()
+      }, { merge: true }).catch(() => {});
+    }
+
+    // UI Y JUEGO
+    let currentSection = 'album', currentBookPage = 2, currentMedalsSubpage = 0, activeDossier = null, activeChallenge = null, taps = 0, tapTimer = null;
+    function toast(m) { const b = document.getElementById('toast-banner'); document.getElementById('toast-text').textContent = m; b.classList.remove('opacity-0'); clearTimeout(window._t); window._t = setTimeout(() => b.classList.add('opacity-0'), 2400); }
+    function badge(y, cls = 'w-16 h-16') {
+      const th = getTheme(y.tribe);
+      return `<div class="${cls} rounded-full bg-white border-2 flex items-center justify-center overflow-hidden" style="border-color:${th.color}"><img src="${getArt(y)}" class="w-full h-full object-contain p-1" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/><div style="display:none;color:${th.color}" class="font-display font-black">${y.rank}</div></div>`;
+    }
+    function openAlbumFromCover() { startBackgroundMusic(); document.getElementById('cover-view').classList.add('hidden'); document.getElementById('album-workspace').classList.remove('hidden'); document.getElementById('album-workspace').classList.add('flex'); switchSection('album'); }
+    function returnToCover() { document.getElementById('album-workspace').classList.add('hidden'); document.getElementById('cover-view').classList.remove('hidden'); }
+    function switchSection(s) {
+      currentSection = s;
+      ['album', 'challenges', 'trophies'].forEach(k => {
+        document.getElementById(`section-${k}`).classList.toggle('hidden', k !== s);
+        document.getElementById(`section-${k}`).classList.toggle('flex', k === s);
+      });
+      if (s === 'album') renderBookPage();
+      if (s === 'challenges') renderChallenges();
+      if (s === 'trophies') { renderTrophies(); playFromList(['./Audios/trofeos.mp3']); }
+    }
+    function turnAlbumPage(d) {
+      const totalSheets = Math.max(2, Math.ceil(getFiltered().length / 8));
+      if (d > 0) {
+        if (currentBookPage < 3) currentBookPage++;
+        else if (currentBookPage === 3) { currentBookPage = 4; currentMedalsSubpage = 0; }
+        else if (currentMedalsSubpage + 1 < totalSheets) { currentMedalsSubpage++; currentBookPage = 4 + currentMedalsSubpage; }
+      } else if (currentBookPage > 4 && currentMedalsSubpage > 0) { currentMedalsSubpage--; currentBookPage = 4 + currentMedalsSubpage; }
+      else if (currentBookPage === 4) currentBookPage = 3;
+      else if (currentBookPage > 2) currentBookPage--;
+      renderBookPage();
+    }
+    function getFiltered() {
+      const st = document.getElementById('filter-status')?.value || 'ALL', tr = document.getElementById('filter-tribe')?.value || 'ALL';
+      return getAllYokai().filter(y => (st === 'ALL' || (st === 'UNLOCKED') === unlockedIds.includes(y.id)) && (tr === 'ALL' || y.tribe === tr));
+    }
+    function resetMedalsSubpageAndRender() { currentMedalsSubpage = 0; renderMedals(); }
+    function renderBookPage() {
+      ['album-page-2', 'album-page-3', 'album-page-medals'].forEach(id => { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); });
+      const activeId = currentBookPage === 2 ? 'album-page-2' : currentBookPage === 3 ? 'album-page-3' : 'album-page-medals';
+      const el = document.getElementById(activeId); el.classList.remove('hidden'); el.classList.add('flex');
+      document.getElementById('tab-page-indicator').textContent = `PÁG. ${currentBookPage}`;
+      if (currentBookPage === 3) renderProfile();
+      if (currentBookPage >= 4) renderMedals();
+    }
+    function renderMedals() {
+      const g = document.getElementById('medals-page-grid'); g.innerHTML = '';
+      const items = getFiltered().slice(currentMedalsSubpage * 8, currentMedalsSubpage * 8 + 8);
+      for (let i = 0; i < 8; i++) {
+        const y = items[i], d = document.createElement('div');
+        if (!y || !unlockedIds.includes(y.id)) {
+          d.className = 'bg-slate-100 border-2 border-slate-200 rounded-2xl p-3 flex flex-col items-center justify-center min-h-[160px]';
+          d.innerHTML = `<div class="w-12 h-12 rounded-full bg-slate-200 flex items-center justify-center font-display font-black text-slate-400">?</div><span class="font-mono text-[10px] text-slate-400 mt-2">POR DESCUBRIR</span>`;
+        } else {
+          const th = getTheme(y.tribe);
+          d.className = 'bg-white border-2 rounded-2xl p-3 flex flex-col items-center justify-between min-h-[160px]';
+          d.style.borderColor = th.color;
+          d.innerHTML = `<span class="font-mono text-[9px] font-bold" style="color:${th.color}">${y.tribe.toUpperCase()}</span><button type="button" onclick="openDossier('${y.id}',false)">${badge(y)}</button><span class="font-display font-black text-xs uppercase">${y.name}</span>`;
+        }
+        g.appendChild(d);
+      }
+    }
+    function renderProfile() {
+      document.getElementById('profile-header-name').textContent = ownerName;
+      document.getElementById('profile-invoked-count').textContent = unlockedIds.length;
+      document.getElementById('profile-challenges-count').textContent = approvedChallengeIds.length;
+      document.getElementById('profile-rank-pill').textContent = `PTS: ${xpPoints}`;
+      const unlocked = getAllYokai().filter(y => unlockedIds.includes(y.id));
+      const sel = document.getElementById('favorite-yokai-select'); sel.innerHTML = '<option value="">-- Elige --</option>';
+      unlocked.forEach(y => sel.add(new Option(y.name, y.id, false, y.id === favoriteYokaiId)));
+      const fav = unlocked.find(y => y.id === favoriteYokaiId);
+      document.getElementById('profile-fav-art').innerHTML = fav ? badge(fav, 'w-20 h-20') : '?';
+      document.getElementById('profile-fav-name').textContent = fav ? fav.name : 'SIN ELEGIR';
+      const tg = document.getElementById('team-slots-grid'); tg.innerHTML = '';
+      for (let i = 0; i < 6; i++) {
+        const m = unlocked.find(y => y.id === favoriteTeam[i]);
+        const s = document.createElement('div'); s.className = 'aspect-square rounded-xl bg-sky-50 border flex items-center justify-center';
+        s.innerHTML = m ? `<button type="button" onclick="openDossier('${m.id}',false)">${badge(m,'w-9 h-9')}</button>` : (i + 1);
+        tg.appendChild(s);
+      }
+    }
+    function setFavoriteYokai(v) { favoriteYokaiId = v; localStorage.setItem(KEYS.favorite, v); renderProfile(); }
+    function openDossier(id, summon) {
+      const y = getAllYokai().find(x => x.id === id); if (!y) return; activeDossier = y;
+      const th = getTheme(y.tribe);
+      document.getElementById('dossier-code-tribe').textContent = `${y.code} • ${y.tribe}`;
+      document.getElementById('dossier-name').textContent = y.name;
+      document.getElementById('dossier-art-box').innerHTML = badge(y, 'w-24 h-24');
+      document.getElementById('dossier-quote').textContent = `"${y.quote}"`;
+      document.getElementById('dossier-str').textContent = y.stats.str; document.getElementById('dossier-spr').textContent = y.stats.spr;
+      document.getElementById('dossier-def').textContent = y.stats.def; document.getElementById('dossier-spd').textContent = y.stats.spd;
+      document.getElementById('dossier-lore-series').textContent = y.loreSeries; document.getElementById('dossier-lore-folklore').textContent = y.loreFolklore;
+      const b = document.getElementById('dossier-summon-banner');
+      if (summon) {
+        b.textContent = `¡INVOCACIÓN TRIBU ${y.tribe.toUpperCase()}!`;
+        b.style.backgroundColor = th.bg;
+        b.style.color = th.text;
+        b.style.borderColor = th.border;
+        b.classList.remove('hidden');
+        playTribeSummonAudio(y);
+      } else b.classList.add('hidden');
+      document.getElementById('dossier-modal').classList.remove('hidden');
+    }
+    function replayCurrentSummonAudio() { if (activeDossier) playTribeSummonAudio(activeDossier); }
+    function closeDossierModal() { document.getElementById('dossier-modal').classList.add('hidden'); }
+    function toggleTeamMemberFromDossier() {
+      if (!activeDossier) return;
+      const i = favoriteTeam.indexOf(activeDossier.id);
+      if (i >= 0) favoriteTeam.splice(i, 1); else if (favoriteTeam.length < 6) favoriteTeam.push(activeDossier.id);
+      localStorage.setItem(KEYS.team, JSON.stringify(favoriteTeam)); renderProfile();
+    }
+    function openChallengeFromDossier() { if (!activeDossier) return; const id = activeDossier.id; closeDossierModal(); openChallenge(id); }
+    function renderChallenges() {
+      const g = document.getElementById('challenges-grid'); g.innerHTML = '';
+      getAllYokai().filter(y => unlockedIds.includes(y.id)).forEach(y => {
+        const ok = approvedChallengeIds.includes(y.id);
+        const c = document.createElement('div'); c.className = 'bg-white border-2 border-sky-200 rounded-2xl p-4 space-y-2';
+        c.innerHTML = `<div class="flex justify-between"><strong class="text-sm">${y.name} - ${y.challengeTitle}</strong><span class="text-xs font-bold ${ok ? 'text-emerald-600' : 'text-amber-600'}">${ok ? 'APROBADO' : 'PENDIENTE'}</span></div><p class="text-xs text-slate-600">${y.challengeDesc}</p><button type="button" onclick="openChallenge('${y.id}')" class="w-full py-2 rounded-xl bg-amber-400 font-display font-extrabold text-xs">SOLICITAR</button>`;
+        g.appendChild(c);
+      });
+    }
+    function pickRandomChallenge() { const u = getAllYokai().filter(y => unlockedIds.includes(y.id)); if (u.length) openChallenge(u[Math.floor(Math.random() * u.length)].id); }
+    function openChallenge(id) { activeChallenge = getAllYokai().find(y => y.id === id); if (!activeChallenge) return; document.getElementById('challenge-modal-title').textContent = activeChallenge.challengeTitle; document.getElementById('challenge-modal-desc').textContent = activeChallenge.challengeDesc; document.getElementById('challenge-modal').classList.remove('hidden'); }
+    function closeChallengeModal() { document.getElementById('challenge-modal').classList.add('hidden'); }
+    function sendChallengeApprovalRequest() {
+      if (!activeChallenge) return;
+      approvalRequests.unshift({ reqId: 'r_' + Date.now(), yokaiId: activeChallenge.id, yokaiName: activeChallenge.name, challengeTitle: activeChallenge.challengeTitle, note: document.getElementById('challenge-proof-note').value.trim() || 'Listo', status: 'pending' });
+      syncCloud(); closeChallengeModal(); toast('Solicitud enviada a la nube');
+    }
+    function renderTrophies() {
+      const g = document.getElementById('trophies-grid'); g.innerHTML = '';
+      getAllYokai().filter(y => unlockedIds.includes(y.id)).forEach(y => {
+        const has = approvedChallengeIds.includes(y.id);
+        const c = document.createElement('div'); c.className = `rounded-2xl p-4 border-2 flex flex-col items-center ${has ? 'bg-amber-50 border-amber-400' : 'bg-slate-100 opacity-60'}`;
+        c.innerHTML = `${has ? `<img src="${getTrophyArt(y)}" class="w-20 h-20 object-contain mb-2" onerror="this.outerHTML='${badge(y,'w-16 h-16').replace(/"/g,'&quot;')}'"/>` : badge(y,'w-16 h-16')}<strong class="text-xs mt-1">${y.name}</strong><span class="text-[10px] font-mono">${has ? 'TROFEO ★' : 'RETO PENDIENTE'}</span>`;
+        g.appendChild(c);
+      });
+    }
+
+    // CONSOLA PRIVADA
+    function handleSecretTap() { taps++; clearTimeout(tapTimer); if (taps >= 5) { taps = 0; document.getElementById('pin-modal').classList.remove('hidden'); return; } tapTimer = setTimeout(() => taps = 0, 1800); }
+    function closePinModal() { document.getElementById('pin-modal').classList.add('hidden'); }
+    function verifySecretPin() { if (document.getElementById('secret-pin-input').value.trim() === masterPin) { closePinModal(); renderConsole(); document.getElementById('secret-console-modal').classList.remove('hidden'); } else toast('Clave incorrecta'); }
+    function closeSecretConsole() { document.getElementById('secret-console-modal').classList.add('hidden'); }
+    function switchConsoleTab(t) { ['approvals','fichas','preview','settings'].forEach(k => document.getElementById(`cpanel-${k}`).classList.toggle('hidden', k !== t)); if (t === 'preview') renderInspectorMedallium(); }
+    function renderConsole() {
+      const pending = approvalRequests.filter(r => r.status === 'pending');
+      document.getElementById('pending-requests-badge').textContent = pending.length;
+      const box = document.getElementById('cpanel-approvals'); box.innerHTML = pending.length ? '' : '<p class="text-xs text-slate-400">Sin solicitudes pendientes.</p>';
+      pending.forEach(r => {
+        const row = document.createElement('div'); row.className = 'bg-amber-50 border rounded-xl p-3 flex justify-between items-center gap-2';
+        row.innerHTML = `<div><strong class="text-xs">${r.yokaiName} - ${r.challengeTitle}</strong><p class="text-xs">${r.note}</p></div><div class="flex gap-1"><button onclick="resolveReq('${r.reqId}',true)" class="px-3 py-1 rounded bg-emerald-600 text-white text-xs font-bold">VICTORIA</button><button onclick="resolveReq('${r.reqId}',false)" class="px-3 py-1 rounded bg-rose-600 text-white text-xs font-bold">DERROTA</button></div>`;
+        box.appendChild(row);
+      });
+      const sel = document.getElementById('challenge-edit-select'); const prev = sel.value; sel.innerHTML = '';
+      getAllYokai().forEach(y => sel.add(new Option(`${y.code} - ${y.name}`, y.id)));
+      if (prev) sel.value = prev; loadChallengeEditorForm();
+      document.getElementById('owner-name-input').value = ownerName; document.getElementById('master-pin-input').value = masterPin;
+    }
+    function resolveReq(reqId, ok) {
+      const r = approvalRequests.find(x => x.reqId === reqId); if (!r) return;
+      r.status = ok ? 'approved' : 'rejected';
+      if (ok && !approvedChallengeIds.includes(r.yokaiId)) { approvedChallengeIds.push(r.yokaiId); xpPoints += 150; playFromList(['./Audios/reto_completado.mp3']); }
+      else playFromList(['./Audios/reto_rechazado.mp3']);
+      syncCloud(); renderConsole(); renderAll();
+    }
+    function loadChallengeEditorForm() {
+      const y = getAllYokai().find(x => x.id === document.getElementById('challenge-edit-select').value); if (!y) return;
+      document.getElementById('yokai-edit-name').value = y.name; document.getElementById('yokai-edit-tribe').value = y.tribe; document.getElementById('yokai-edit-rank').value = y.rank;
+      document.getElementById('yokai-edit-str').value = y.stats.str; document.getElementById('yokai-edit-spr').value = y.stats.spr; document.getElementById('yokai-edit-def').value = y.stats.def; document.getElementById('yokai-edit-spd').value = y.stats.spd;
+      document.getElementById('yokai-edit-quote').value = y.quote; document.getElementById('yokai-edit-lore-series').value = y.loreSeries; document.getElementById('yokai-edit-lore-folklore').value = y.loreFolklore;
+      document.getElementById('challenge-edit-title').value = y.challengeTitle; document.getElementById('challenge-edit-desc').value = y.challengeDesc;
+    }
+    function saveChallengeEdit() {
+      const id = document.getElementById('challenge-edit-select').value;
+      customChallengesMap[id] = {
+        name: document.getElementById('yokai-edit-name').value.trim(),
+        tribe: document.getElementById('yokai-edit-tribe').value,
+        rank: document.getElementById('yokai-edit-rank').value,
+        stats: { str: +document.getElementById('yokai-edit-str').value || 70, spr: +document.getElementById('yokai-edit-spr').value || 70, def: +document.getElementById('yokai-edit-def').value || 70, spd: +document.getElementById('yokai-edit-spd').value || 70 },
+        quote: document.getElementById('yokai-edit-quote').value.trim(),
+        loreSeries: document.getElementById('yokai-edit-lore-series').value.trim(),
+        loreFolklore: document.getElementById('yokai-edit-lore-folklore').value.trim(),
+        challengeTitle: document.getElementById('challenge-edit-title').value.trim(),
+        challengeDesc: document.getElementById('challenge-edit-desc').value.trim()
+      };
+      syncCloud(); renderConsole(); renderAll(); toast('Guardado');
+    }
+    function renderInspectorMedallium() {
+      const q = (document.getElementById('inspector-search').value || '').toLowerCase(), g = document.getElementById('inspector-grid'); g.innerHTML = '';
+      getAllYokai().filter(y => !q || y.name.toLowerCase().includes(q) || y.id.includes(q)).forEach(y => {
+        const u = unlockedIds.includes(y.id);
+        const c = document.createElement('div'); c.className = 'bg-slate-50 border rounded-2xl p-3 flex flex-col gap-2';
+        c.innerHTML = `<div class="flex gap-2 items-center">${badge(y,'w-11 h-11')}<div><strong class="text-xs">${y.name}</strong><p class="text-[10px] font-mono">${y.tribe}</p></div></div><div class="grid grid-cols-2 gap-1"><button onclick="playTribeSummonAudio(getAllYokai().find(x=>x.id==='${y.id}'))" class="py-1 rounded bg-purple-600 text-white text-[10px] font-bold">AUDIO</button><button onclick="toggleTestUnlock('${y.id}')" class="py-1 rounded bg-amber-400 text-[10px] font-bold">${u ? 'OCULTAR' : 'PROBAR'}</button></div>`;
+        g.appendChild(c);
+      });
+    }
+    function toggleTestUnlock(id) { const i = unlockedIds.indexOf(id); if (i >= 0) unlockedIds.splice(i, 1); else unlockedIds.push(id); syncCloud(); renderInspectorMedallium(); renderAll(); }
+    function saveOwnerName() { ownerName = (document.getElementById('owner-name-input').value.trim() || 'PORTADOR YO-KAI').toUpperCase(); syncCloud(); renderAll(); toast('Nombre guardado'); }
+    function saveMasterPin() { const v = document.getElementById('master-pin-input').value.trim(); if (v.length >= 3) { masterPin = v; localStorage.setItem(KEYS.masterPin, v); toast('Clave cambiada'); } }
+    function renderAll() {
+      document.getElementById('cover-owner-name').textContent = ownerName;
+      document.getElementById('tab-challenges-count').textContent = approvedChallengeIds.length;
+      document.getElementById('tab-trophies-count').textContent = approvedChallengeIds.length;
+      if (currentSection === 'album') renderBookPage();
+      if (currentSection === 'challenges') renderChallenges();
+      if (currentSection === 'trophies') renderTrophies();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initCloud(); renderAll();
+      const f = new URLSearchParams(location.search).get('ficha') || new URLSearchParams(location.search).get('yokai');
+      if (f) {
+        const y = getAllYokai().find(x => x.id.toLowerCase() === f.toLowerCase());
+        if (y) { if (!unlockedIds.includes(y.id)) { unlockedIds.push(y.id); xpPoints += 100; syncCloud(); } openAlbumFromCover(); currentBookPage = 4; renderBookPage(); openDossier(y.id, true); }
+      }
+    });
+  </script>
+</body>
+</html>
